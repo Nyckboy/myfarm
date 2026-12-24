@@ -1,0 +1,39 @@
+name: myfarm
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: myfarm
+      POSTGRES_DB: myfarm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U myfarm -d myfarm"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg://myfarm:${POSTGRES_PASSWORD}@db:5432/myfarm
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      # Localhost only: the app has no login yet, so don't expose it to the internet.
+      - "127.0.0.1:${APP_PORT:-8088}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  db_data:
