@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+backend/*.db
+backend/test_*.db
+
+# Node
+node_modules/
+frontend/dist/
+*.log
+
+# Python tooling
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Secrets: never commit these, only the example file
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+kubeconfig*
+.vault_pass*
+
+# Terraform (keep .terraform.lock.hcl in Git)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+*.tfplan
+
+# Local tools
+.github/modernize/
+.vscode/
+.idea/
+.DS_Store

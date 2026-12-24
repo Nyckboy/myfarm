@@ -1,0 +1,120 @@
+import os
+from datetime import date, timedelta
+
+os.environ["DATABASE_URL"] = "sqlite:///./test_myfarm.db"
+
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.db import Base, engine  # noqa: E402
+from app.main import app  # noqa: E402
+
+client = TestClient(app)
+today = date.today()
+
+
+@pytest.fixture(autouse=True)
+def fresh_db():
+    Base.metadata.drop_all(bind=engine)
+    Base.metadata.create_all(bind=engine)
+    yield
+
+
+def make(tag, sex, **kw):
+    body = {"tag_number": tag, "sex": sex, "species": kw.pop("species", "sheep"), **kw}
+    r = client.post("/api/animals", json=body)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_create_and_search_by_tag():
+    make("101", "female", birth_date=str(today - timedelta(days=685)))
+    make("1010", "male")
+    make("55", "male", name="Sultan")
+
+    assert len(client.get("/api/animals", params={"q": "101"}).json()) == 2
+    assert client.get("/api/animals", params={"q": "sult"}).json()[0]["tag_number"] == "55"
+    a = client.get("/api/animals/by-tag/101").json()
+    assert a["age_months"] == 22
+    assert client.get("/api/animals/by-tag/999").status_code == 404
+
+
+def test_duplicate_tag_rejected():
+    make("7", "male")
+    r = client.post("/api/animals", json={"tag_number": "7", "sex": "female", "species": "sheep"})
+    assert r.status_code == 409
+
+
+def test_parent_rules_and_lineage():
+    sire = make("28", "male")
+    dam = make("54", "female")
+    goat = make("200", "male", species="goat")
+
+    assert client.post("/api/animals", json={"tag_number": "x", "sex": "female", "species": "sheep",
+                                             "sire_id": dam["id"]}).status_code == 422  # wrong sex
+    assert client.post("/api/animals", json={"tag_number": "y", "sex": "female", "species": "sheep",
+                                             "sire_id": goat["id"]}).status_code == 422  # wrong species
+
+    kid = make("101", "female", sire_id=sire["id"], dam_id=dam["id"])
+    detail = client.get(f"/api/animals/{kid['id']}").json()
+    assert detail["sire"]["tag_number"] == "28" and detail["dam"]["tag_number"] == "54"
+    assert [c["tag_number"] for c in client.get(f"/api/animals/{dam['id']}").json()["children"]] == ["101"]
+
+    ped = client.get(f"/api/animals/{kid['id']}/pedigree").json()
+    assert ped["sire"]["tag_number"] == "28"
+
+    # loop: making 101 the sire of 28 is impossible anyway (female), so test dam loop
+    r = client.patch(f"/api/animals/{dam['id']}", json={"dam_id": kid["id"]})
+    assert r.status_code == 422
+
+
+def test_breeding_cycle_to_birth():
+    ram = make("28", "male")
+    ewe = make("101", "female", breed="Sardi")
+
+    heat = today - timedelta(days=147)
+    r = client.post(f"/api/animals/{ewe['id']}/cycles", json={"male_id": ram["id"], "heat_date": str(heat)})
+    assert r.status_code == 201, r.text
+    c = r.json()
+    assert c["days_since_heat"] == 147
+    assert c["days_until_birth"] == 3
+    assert c["expected_birth_date"] == str(heat + timedelta(days=150))
+
+    # only one open cycle per female
+    assert client.post(f"/api/animals/{ewe['id']}/cycles", json={"heat_date": str(today)}).status_code == 409
+    # can't log heat on a male
+    assert client.post(f"/api/animals/{ram['id']}/cycles", json={"heat_date": str(today)}).status_code == 422
+
+    assert client.get(f"/api/animals/{ewe['id']}").json()["active_cycle"]["id"] == c["id"]
+    assert client.get("/api/stats").json()["due_in_14_days"] == 1
+
+    # birth with a taken tag fails and creates nothing
+    bad = client.post(f"/api/cycles/{c['id']}/birth", json={
+        "birth_date": str(today), "offspring": [{"tag_number": "28", "sex": "male"}]})
+    assert bad.status_code == 409
+    assert len(client.get("/api/animals").json()) == 2
+
+    r = client.post(f"/api/cycles/{c['id']}/birth", json={
+        "birth_date": str(today),
+        "offspring": [{"tag_number": "300", "sex": "female"}, {"tag_number": "301", "sex": "male"}],
+    })
+    assert r.status_code == 200, r.text
+    done = r.json()
+    assert done["status"] == "birthed" and len(done["offspring"]) == 2
+
+    lamb = client.get("/api/animals/by-tag/300").json()
+    assert lamb["dam"]["tag_number"] == "101" and lamb["sire"]["tag_number"] == "28"
+    assert lamb["breed"] == "Sardi" and lamb["age_months"] == 0
+    assert client.get(f"/api/animals/{ewe['id']}").json()["active_cycle"] is None
+
+    # new cycle allowed after birth
+    assert client.post(f"/api/animals/{ewe['id']}/cycles", json={"heat_date": str(today)}).status_code == 201
+
+
+def test_close_failed_cycle():
+    ewe = make("101", "female")
+    c = client.post(f"/api/animals/{ewe['id']}/cycles", json={"heat_date": str(today - timedelta(days=30))}).json()
+    r = client.post(f"/api/cycles/{c['id']}/close", json={"status": "failed", "notes": "returned to heat"})
+    assert r.json()["status"] == "failed"
+    assert client.get("/api/cycles").json() == []
+    assert len(client.get("/api/cycles", params={"status": "failed"}).json()) == 1
