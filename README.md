@@ -11,11 +11,21 @@ Every animal is identified by its **ear-tag number**, and everything else is an 
   record a birth (twins and more), and newborns are created automatically with dam and sire linked
 - Expected-births page grouped by overdue, next 2 weeks, next 2 months and later
 
-**Stack:** React + TypeScript (Vite) · FastAPI · SQLAlchemy 2 · SQLite (no Docker yet)
+**Stack:** React + TypeScript (Vite) · FastAPI · SQLAlchemy 2 · SQLite for local dev, PostgreSQL in Docker
 
 ---
 
-## Run it (Windows)
+## Run it with Docker
+
+```bash
+cp .env.example .env      # then set POSTGRES_PASSWORD
+docker compose up -d --build
+docker compose exec backend python seed.py   # optional demo herd
+```
+
+Open http://localhost:8088. PostgreSQL data is kept in the `db_data` volume.
+
+## Run it without Docker (Windows)
 
 You need **Python 3.11+** and **Node 20+**.
 
@@ -25,7 +35,7 @@ You need **Python 3.11+** and **Node 20+**.
 cd backend
 python -m venv .venv
 .venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 python seed.py            # optional: demo herd (use --reset to wipe and reseed)
 uvicorn app.main:app --reload --port 8000
 ```
@@ -98,7 +108,6 @@ frontend/
 - A birth creates every newborn in a single transaction: if one tag is taken, nothing is saved.
 
 ## Next steps (when migrating)
-- Postgres + Alembic migrations (change `DATABASE_URL`, replace `create_all`)
+- Alembic migrations (replace `create_all`)
 - Auth (owner → herds), so tags become unique per herd instead of globally
 - Vaccinations and illness logs, plus reminders
-- Docker compose
