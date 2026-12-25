@@ -92,7 +92,7 @@
 
 - name: Give the deployer its limited access to the cluster
   ansible.builtin.template:
-    src: kubeconfig.j2
+    src: deployer-access.j2
     dest: /home/deploy/.kube/config
     owner: deploy
     group: deploy
