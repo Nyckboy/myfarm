@@ -118,3 +118,8 @@ def test_close_failed_cycle():
     assert r.json()["status"] == "failed"
     assert client.get("/api/cycles").json() == []
     assert len(client.get("/api/cycles", params={"status": "failed"}).json()) == 1
+
+
+def test_health_and_readiness():
+    assert client.get("/api/health").status_code == 200
+    assert client.get("/api/ready").json() == {"ready": True}

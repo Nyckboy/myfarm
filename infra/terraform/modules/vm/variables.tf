@@ -26,6 +26,12 @@ variable "ssh_public_key" {
   type = string
 }
 
+variable "custom_data" {
+  description = "cloud-init configuration, in base64."
+  type        = string
+  sensitive   = true
+}
+
 variable "admin_username" {
   type    = string
   default = "azureuser"

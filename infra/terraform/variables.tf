@@ -14,3 +14,14 @@ variable "dns_label" {
   description = "First part of the public DNS name. Must be unique in the region."
   type        = string
 }
+
+variable "ssh_host_private_key" {
+  description = "The server's own SSH identity. Kept when the VM is recreated, so clients still recognise it."
+  type        = string
+  sensitive   = true
+}
+
+variable "ssh_host_public_key" {
+  description = "Public half of the server's SSH identity."
+  type        = string
+}

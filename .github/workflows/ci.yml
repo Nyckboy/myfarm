@@ -8,10 +8,11 @@ on:
 permissions:
   contents: read
 
-# A new push to the same PR cancels the run it replaces. Runs on main always finish.
+# A new push to the same PR cancels the run it replaces. Runs on main are never cancelled,
+# and don't wait for an older one that is still waiting for an approval.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 # Actions are pinned to a commit SHA: a tag can be moved to malicious code, a SHA can't.
 jobs:
@@ -163,3 +164,32 @@ jobs:
       - name: Publish the versioned image
         if: github.event_name == 'push'
         run: docker push "$IMAGE:$GITHUB_SHA"
+
+  # On main only: dev, then recette, then prod after a manual approval on GitHub.
+  deploy-dev:
+    name: Deploy
+    needs: images
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: dev
+      version: ${{ github.sha }}
+    secrets: inherit
+
+  deploy-recette:
+    name: Deploy
+    needs: deploy-dev
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: recette
+      version: ${{ github.sha }}
+    secrets: inherit
+
+  deploy-prod:
+    name: Deploy
+    needs: deploy-recette
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: prod
+      version: ${{ github.sha }}
+    secrets: inherit

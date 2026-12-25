@@ -1,11 +1,17 @@
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
-from .db import Base, engine
+from .db import Base, engine, get_db
 from .routers import animals, breeding
 
 # MVP: create tables on startup. Switch to Alembic migrations when moving to Postgres.
-Base.metadata.create_all(bind=engine)
+with engine.begin() as conn:
+    if conn.dialect.name == "postgresql":
+        # Several copies of the app can start at once: only one creates the tables.
+        conn.execute(text("SELECT pg_advisory_xact_lock(1)"))
+    Base.metadata.create_all(bind=conn)
 
 app = FastAPI(title="MyFarm API", version="0.1.0")
 
@@ -23,3 +29,10 @@ app.include_router(breeding.router)
 @app.get("/api/health")
 def health():
     return {"ok": True}
+
+
+@app.get("/api/ready")
+def ready(db: Session = Depends(get_db)):
+    """Used by Kubernetes: no traffic is sent here until the database answers."""
+    db.execute(text("SELECT 1"))
+    return {"ready": True}

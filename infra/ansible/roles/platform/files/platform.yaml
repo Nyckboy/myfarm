@@ -1,0 +1,106 @@
+# One namespace per environment. "restricted" refuses pods that run as root.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: myfarm-dev
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: myfarm-recette
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: myfarm-prod
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+# The identity GitHub Actions uses. It has rights in the three namespaces and nowhere else.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: myfarm-ci
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: deployer
+  namespace: myfarm-ci
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: deployer-token
+  namespace: myfarm-ci
+  annotations:
+    kubernetes.io/service-account.name: deployer
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: myfarm-deployer
+rules:
+  - apiGroups: [""]
+    resources: ["services", "configmaps"]
+    verbs: ["get", "list", "watch", "create", "patch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets"]
+    verbs: ["get", "list", "watch", "create", "patch"]
+  - apiGroups: ["autoscaling"]
+    resources: ["horizontalpodautoscalers"]
+    verbs: ["get", "list", "watch", "create", "patch"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses", "networkpolicies"]
+    verbs: ["get", "list", "watch", "create", "patch"]
+  # Read-only, to follow a deployment and see why it fails. No access to secrets.
+  - apiGroups: ["", "apps"]
+    resources: ["pods", "pods/log", "events", "replicasets"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: deployer
+  namespace: myfarm-dev
+subjects:
+  - kind: ServiceAccount
+    name: deployer
+    namespace: myfarm-ci
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: myfarm-deployer
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: deployer
+  namespace: myfarm-recette
+subjects:
+  - kind: ServiceAccount
+    name: deployer
+    namespace: myfarm-ci
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: myfarm-deployer
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: deployer
+  namespace: myfarm-prod
+subjects:
+  - kind: ServiceAccount
+    name: deployer
+    namespace: myfarm-ci
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: myfarm-deployer
