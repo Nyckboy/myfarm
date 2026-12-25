@@ -1,3 +1,5 @@
+from typing import Annotated
+
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
@@ -32,7 +34,7 @@ def health():
 
 
 @app.get("/api/ready")
-def ready(db: Session = Depends(get_db)):
+def ready(db: Annotated[Session, Depends(get_db)]):
     """Used by Kubernetes: no traffic is sent here until the database answers."""
     db.execute(text("SELECT 1"))
     return {"ready": True}
