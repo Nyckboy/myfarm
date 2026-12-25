@@ -37,5 +37,11 @@ module "vm" {
   subnet_id           = module.network.subnet_id
   public_ip_id        = module.network.public_ip_id
   ssh_public_key      = tls_private_key.ssh.public_key_openssh
-  tags                = local.tags
+  custom_data = base64encode(join("\n", ["#cloud-config", yamlencode({
+    ssh_keys = {
+      ed25519_private = "${var.ssh_host_private_key}\n" # SSH refuses a key without a final line break
+      ed25519_public  = var.ssh_host_public_key
+    }
+  })]))
+  tags = local.tags
 }

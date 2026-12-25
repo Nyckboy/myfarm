@@ -1,0 +1,92 @@
+name: Deploy
+
+on:
+  # Called by the CI pipeline.
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      version:
+        required: true
+        type: string
+  # Started by hand, to roll back: choose the environment and paste an older version.
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment
+        required: true
+        type: choice
+        options: [recette, prod, dev]
+      version:
+        description: Version to install (full commit SHA from main)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # GitHub waits for an approval here if the environment asks for one.
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ steps.host.outputs.url }}
+    # Never two deployments at once in the same environment.
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+    env:
+      ENVIRONMENT: ${{ inputs.environment }}
+      VERSION: ${{ inputs.version }}
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+    steps:
+      # The Kubernetes files come from the same version as the images.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.version }}
+
+      - name: Find the server
+        id: host
+        run: |
+          ip=$(getent ahostsv4 "$DEPLOY_HOST" | awk 'NR==1 {print $1}')
+          if [ -z "$ip" ]; then
+            echo "::error::$DEPLOY_HOST does not exist. Is the server up? Run: bash infra/infra.sh up"
+            exit 1
+          fi
+          echo "ip=$ip" >> "$GITHUB_OUTPUT"
+          echo "url=http://$(bash k8s/render.sh --host "$ENVIRONMENT" "$DEPLOY_HOST" "$ip")" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$KNOWN_HOSTS" >> ~/.ssh/known_hosts
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+      # The "deploy" user is not root, and can only touch the three myfarm namespaces.
+      - name: Install version ${{ inputs.version }}
+        env:
+          IP: ${{ steps.host.outputs.ip }}
+        run: |
+          bash k8s/render.sh "$ENVIRONMENT" "$VERSION" "$DEPLOY_HOST" "$IP" > app.yaml
+          remote() { ssh -i ~/.ssh/deploy_key -o BatchMode=yes "deploy@$DEPLOY_HOST" "KUBECONFIG=.kube/config kubectl -n myfarm-$ENVIRONMENT $*"; }
+          remote apply -f - < app.yaml
+          for workload in statefulset/db deployment/backend deployment/frontend; do
+            if ! remote rollout status "$workload" --timeout=180s; then
+              echo "::error::$workload did not start. The previous version, if any, is still running."
+              remote get pods
+              remote get events --sort-by=.lastTimestamp | tail -20
+              exit 1
+            fi
+          done
+
+      - name: Check that the app answers
+        env:
+          URL: ${{ steps.host.outputs.url }}
+        run: curl -fsS --retry 10 --retry-delay 3 --retry-all-errors "$URL/api/ready"

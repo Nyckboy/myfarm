@@ -1,0 +1,102 @@
+---
+- name: Create the folder for the cluster files
+  ansible.builtin.file:
+    path: /etc/myfarm
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Copy the namespaces and permissions
+  ansible.builtin.copy:
+    src: platform.yaml
+    dest: /etc/myfarm/platform.yaml
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Apply the namespaces and permissions
+  ansible.builtin.command: k3s kubectl apply -f /etc/myfarm/platform.yaml
+  register: platform_apply
+  changed_when: "'created' in platform_apply.stdout or 'configured' in platform_apply.stdout"
+
+- name: Check which environments already have a database password
+  ansible.builtin.command: "k3s kubectl -n myfarm-{{ item }} get secret db --ignore-not-found -o name"
+  loop: [dev, recette, prod]
+  register: platform_db_secrets
+  changed_when: false
+
+# Generated on the spot, different in each environment, and never written to Git.
+- name: Generate database passwords
+  ansible.builtin.set_fact:
+    platform_passwords: >-
+      {{ platform_passwords | default({}) | combine({item:
+      lookup('ansible.builtin.password', '/dev/null', length=32, chars=['ascii_letters', 'digits'])}) }}
+  loop: [dev, recette, prod]
+  no_log: true
+
+- name: Create the missing database passwords
+  ansible.builtin.command:
+    cmd: k3s kubectl create -f -
+    stdin: "{{ platform_secret | to_json }}"
+  vars:
+    platform_password: "{{ platform_passwords[item.item] }}"
+    platform_secret:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: db
+        namespace: "myfarm-{{ item.item }}"
+      stringData:
+        password: "{{ platform_password }}"
+        url: "postgresql+psycopg://myfarm:{{ platform_password }}@db:5432/myfarm"
+  loop: "{{ platform_db_secrets.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.stdout == ''
+  changed_when: true
+  no_log: true
+
+- name: Create the user GitHub Actions connects as
+  ansible.builtin.user:
+    name: deploy
+    shell: /bin/bash
+    password: "!"
+
+- name: Create its private folders
+  ansible.builtin.file:
+    path: "/home/deploy/{{ item }}"
+    state: directory
+    owner: deploy
+    group: deploy
+    mode: "0700"
+  loop: [.ssh, .kube]
+
+# "restrict" turns off port forwarding, terminals and everything else but commands.
+- name: Allow the deployment key
+  ansible.builtin.copy:
+    dest: /home/deploy/.ssh/authorized_keys
+    content: "restrict {{ deploy_public_key }}\n"
+    owner: deploy
+    group: deploy
+    mode: "0600"
+
+- name: Read the deployer token
+  ansible.builtin.command: k3s kubectl -n myfarm-ci get secret deployer-token -o json
+  register: platform_token_raw
+  until: "'token' in (platform_token_raw.stdout | from_json).get('data', {})"
+  retries: 10
+  delay: 2
+  changed_when: false
+  no_log: true
+
+- name: Give the deployer its limited access to the cluster
+  ansible.builtin.template:
+    src: deployer-access.j2
+    dest: /home/deploy/.kube/config
+    owner: deploy
+    group: deploy
+    mode: "0600"
+  vars:
+    platform_token: "{{ platform_token_raw.stdout | from_json }}"
+  no_log: true

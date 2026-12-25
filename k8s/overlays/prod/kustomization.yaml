@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: myfarm-prod
+resources:
+  - ../../base
+
+# Production always keeps two copies, and can grow to four.
+replicas:
+  - name: frontend
+    count: 2
+patches:
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: backend
+    patch: |
+      - op: replace
+        path: /spec/minReplicas
+        value: 2
+      - op: replace
+        path: /spec/maxReplicas
+        value: 4

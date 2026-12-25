@@ -20,6 +20,7 @@ resource "azurerm_linux_virtual_machine" "this" {
   admin_username        = var.admin_username
   network_interface_ids = [azurerm_network_interface.this.id]
   tags                  = var.tags
+  custom_data           = var.custom_data
 
   # SSH keys only, no password login.
   disable_password_authentication = true
