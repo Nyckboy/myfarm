@@ -33,6 +33,7 @@ kubeconfig*
 *.tfvars
 !*.tfvars.example
 *.tfplan
+infra/.generated/
 
 # Local tools
 .github/modernize/

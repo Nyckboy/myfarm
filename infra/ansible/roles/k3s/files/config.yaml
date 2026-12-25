@@ -1,0 +1,4 @@
+# Only root can read the cluster's admin credentials.
+write-kubeconfig-mode: "0600"
+# Encrypt Kubernetes secrets on the disk.
+secrets-encryption: true
