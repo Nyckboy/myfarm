@@ -1,0 +1,35 @@
+# The brief asks to detect a problem in under 5 minutes. "for" avoids alerts on a short blip.
+groups:
+  - name: myfarm
+    rules:
+      - alert: SiteIndisponible
+        expr: probe_success{job="site"} == 0
+        for: 1m
+        labels:
+          severity: critique
+        annotations:
+          summary: "Le site {{ $labels.env }} ne répond plus"
+          description: "Aucune réponse correcte depuis au moins 1 minute."
+
+      - alert: ReponseLente
+        expr: |
+          histogram_quantile(0.95, sum by (env, le) (
+            rate(myfarm_http_request_duration_seconds_bucket{route!~"/api/(health|ready)|/metrics"}[2m])
+          )) > 0.3
+        for: 1m
+        labels:
+          severity: attention
+        annotations:
+          summary: "Le site {{ $labels.env }} est lent"
+          description: "5 % des requêtes prennent plus de {{ $value | humanizeDuration }}. Objectif : 300 ms."
+
+      - alert: TropErreurs
+        expr: |
+          sum by (env) (rate(myfarm_http_request_duration_seconds_count{status=~"5.."}[2m]))
+            / sum by (env) (rate(myfarm_http_request_duration_seconds_count[2m])) > 0.05
+        for: 1m
+        labels:
+          severity: critique
+        annotations:
+          summary: "Trop d'erreurs sur le site {{ $labels.env }}"
+          description: "{{ $value | humanizePercentage }} des requêtes échouent."

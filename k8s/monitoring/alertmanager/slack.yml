@@ -1,0 +1,14 @@
+route:
+  receiver: slack
+  group_by: [alertname, env]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 4h
+receivers:
+  - name: slack
+    slack_configs:
+      - api_url_file: /etc/alertmanager/slack_url
+        send_resolved: true
+        color: '{{ if eq .Status "firing" }}danger{{ else }}good{{ end }}'
+        title: '{{ if eq .Status "firing" }}🔴 ALERTE{{ else }}✅ RÉSOLU{{ end }} : {{ .CommonAnnotations.summary }}'
+        text: '{{ if eq .Status "firing" }}{{ .CommonAnnotations.description }}{{ else }}Tout est rentré dans l’ordre.{{ end }}'
