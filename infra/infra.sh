@@ -4,6 +4,9 @@
 #   up             create or update the server and the cluster, then deploy the app
 #   up --no-app    the same, without the app
 #   app            deploy the app in dev, recette and prod
+#   monitoring     deploy Prometheus, Grafana, Loki and Alertmanager
+#   slack          save the Slack address that receives the alerts (once)
+#   grafana        show the address and password of Grafana
 #   status         show the cluster
 #   github         show the values GitHub Actions needs (once)
 #   ssh            open a shell on the VM
@@ -12,8 +15,8 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
 case "${1:-}" in
-  up | app | status | github | ssh | down) ;;
-  *) sed -n '4,10s/^# *//p' infra.sh >&2; exit 1 ;;
+  up | app | monitoring | slack | grafana | status | github | ssh | down) ;;
+  *) sed -n '4,13s/^# *//p' infra.sh >&2; exit 1 ;;
 esac
 
 LOCATION=northcentralus
@@ -125,12 +128,63 @@ deploy_app() {
   done
 }
 
+# Small secrets kept in the private storage, next to the keys, so they survive "down".
+read_stored() {
+  [ "$(az storage blob exists -c keys -n "$1" --query exists -o tsv)" = true ] || return 1
+  az storage blob download -c keys -n "$1" -f "$WORK/$1" --overwrite true --no-progress -o none
+}
+
+store() {
+  az storage blob upload -c keys -n "$1" -f "$WORK/$1" --overwrite true --no-progress -o none
+}
+
+prepare_grafana_password() {
+  read_stored grafana_password && return
+  openssl rand -hex 16 | tr -d '\n' > "$WORK/grafana_password"
+  store grafana_password
+}
+
+apply_secret() {
+  kubectl create secret generic "$@" -n monitoring --dry-run=client -o yaml | on_vm sudo k3s kubectl apply -f -
+}
+
+deploy_monitoring() {
+  local config=silent workload
+  local slack=()
+  echo "== Deploying the monitoring"
+  prepare_grafana_password
+  if read_stored slack_url; then
+    config=slack
+    slack=(--from-file="slack_url=$WORK/slack_url")
+  else
+    echo "== No Slack address saved: alerts will only show in Grafana. To add one: bash infra/infra.sh slack"
+  fi
+  kubectl kustomize ../k8s/monitoring |
+    sed -e "s/PROD_HOST/$FQDN/" \
+      -e "s/RECETTE_HOST/$(bash ../k8s/render.sh --host recette "$FQDN" "$IP")/" \
+      -e "s/DEV_HOST/$(bash ../k8s/render.sh --host dev "$FQDN" "$IP")/" \
+      -e "s/GRAFANA_HOST/grafana.${IP//./-}.sslip.io/" |
+    on_vm sudo k3s kubectl apply -f -
+  apply_secret grafana --from-file="password=$WORK/grafana_password"
+  apply_secret alertmanager --from-file="alertmanager.yml=../k8s/monitoring/alertmanager/$config.yml" "${slack[@]}"
+  on_vm sudo k3s kubectl -n monitoring rollout restart deployment/alertmanager
+  for workload in prometheus alertmanager blackbox loki alloy grafana; do
+    on_vm sudo k3s kubectl -n monitoring rollout status "deployment/$workload" --timeout=300s
+  done
+  show_grafana
+}
+
+show_grafana() {
+  echo "== Grafana: http://grafana.${IP//./-}.sslip.io (user: admin, password: bash infra/infra.sh grafana)"
+}
+
 case "$1" in
   up)
     prepare
     tf apply -input=false -auto-approve
     load_connection
     configure
+    deploy_monitoring
     if [ "${2:-}" = --no-app ]; then
       echo "== The cluster is ready, without the app: http://$FQDN"
     else
@@ -141,6 +195,30 @@ case "$1" in
     prepare > /dev/null
     load_connection
     deploy_app
+    ;;
+  monitoring)
+    prepare > /dev/null
+    load_connection
+    deploy_monitoring
+    ;;
+  slack)
+    prepare_storage
+    read -rsp "Paste the Slack webhook address (it stays hidden), then press Enter: " url
+    echo
+    if [[ ! "$url" =~ ^https://hooks\.slack\.com/services/[A-Za-z0-9/]+$ ]]; then
+      echo "That is not a Slack webhook address. It starts with https://hooks.slack.com/services/" >&2
+      exit 1
+    fi
+    printf '%s' "$url" > "$WORK/slack_url"
+    store slack_url
+    echo "== Saved. Now run: bash infra/infra.sh monitoring"
+    ;;
+  grafana)
+    prepare > /dev/null
+    load_connection
+    prepare_grafana_password
+    show_grafana
+    echo "== Password: $(cat "$WORK/grafana_password")"
     ;;
   status)
     prepare > /dev/null
@@ -162,7 +240,8 @@ case "$1" in
   down)
     prepare
     tf destroy -input=false -auto-approve
-    rm -f "${WORK:?}/id_ed25519" "${WORK:?}/known_hosts" "${WORK:?}/ssh_host" "${WORK:?}/deploy"
+    rm -f "${WORK:?}/id_ed25519" "${WORK:?}/known_hosts" "${WORK:?}/ssh_host" "${WORK:?}/deploy" \
+      "${WORK:?}/slack_url" "${WORK:?}/grafana_password"
     echo "== Destroyed. Only the storage is left, in $STATE_RG."
     ;;
 esac

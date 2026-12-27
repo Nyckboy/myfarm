@@ -1,0 +1,65 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - alerts.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  # Response times and errors, read from each copy of the backend.
+  - job_name: backend
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names: [myfarm-dev, myfarm-recette, myfarm-prod]
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app, __meta_kubernetes_pod_container_name, __meta_kubernetes_pod_phase]
+        regex: backend;backend;Running
+        action: keep
+      - source_labels: [__meta_kubernetes_namespace]
+        regex: myfarm-(.+)
+        target_label: env
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+
+  # CPU and memory of the containers, measured by the server itself.
+  - job_name: containers
+    scheme: https
+    metrics_path: /metrics/cadvisor
+    kubernetes_sd_configs:
+      - role: node
+    authorization:
+      credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+    tls_config:
+      # K3s signs this address with its own certificate, and the traffic stays on the server.
+      insecure_skip_verify: true
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: container_cpu_usage_seconds_total|container_memory_working_set_bytes|machine_memory_bytes|machine_cpu_cores
+        action: keep
+
+  # Is each site up? Asked through Traefik, the way visitors come in.
+  - job_name: site
+    metrics_path: /probe
+    params:
+      module: [site]
+      target: ["http://traefik.kube-system.svc.cluster.local/api/ready"]
+    static_configs:
+      - targets: ["PROD_HOST"]
+        labels: { env: prod }
+      - targets: ["RECETTE_HOST"]
+        labels: { env: recette }
+      - targets: ["DEV_HOST"]
+        labels: { env: dev }
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_hostname
+      - source_labels: [__address__]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox:9115

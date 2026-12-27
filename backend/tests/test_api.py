@@ -6,7 +6,7 @@ os.environ["DATABASE_URL"] = "sqlite:///./test_myfarm.db"
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app.db import Base, engine  # noqa: E402
+from app.db import Base, engine, get_db  # noqa: E402
 from app.main import app  # noqa: E402
 
 client = TestClient(app)
@@ -123,3 +123,26 @@ def test_close_failed_cycle():
 def test_health_and_readiness():
     assert client.get("/api/health").status_code == 200
     assert client.get("/api/ready").json() == {"ready": True}
+
+
+def test_metrics_group_requests_by_route():
+    animal = make("101", "female")
+    client.get(f"/api/animals/{animal['id']}")
+    client.get("/api/does-not-exist")
+    text = client.get("/metrics").text
+    assert 'route="/api/animals/{animal_id}",status="200"' in text
+    assert f'route="/api/animals/{animal["id"]}"' not in text
+    assert 'route="unknown",status="404"' in text
+
+
+def test_metrics_count_crashes_as_errors():
+    def broken():
+        raise RuntimeError("database is down")
+
+    app.dependency_overrides[get_db] = broken
+    try:
+        safe_client = TestClient(app, raise_server_exceptions=False)
+        assert safe_client.get("/api/ready").status_code == 500
+    finally:
+        app.dependency_overrides.clear()
+    assert 'route="/api/ready",status="500"' in client.get("/metrics").text

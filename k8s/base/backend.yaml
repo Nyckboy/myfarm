@@ -59,6 +59,8 @@ spec:
                 secretKeyRef:
                   name: db
                   key: url
+            - name: VERSION
+              value: APP_VERSION
           ports:
             - containerPort: 8000
           startupProbe:

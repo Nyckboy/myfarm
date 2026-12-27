@@ -1,3 +1,4 @@
+import os
 from typing import Annotated
 
 from fastapi import Depends, FastAPI
@@ -6,6 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from .db import Base, engine, get_db
+from .metrics import setup_metrics
 from .routers import animals, breeding
 
 # MVP: create tables on startup. Switch to Alembic migrations when moving to Postgres.
@@ -24,13 +26,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+setup_metrics(app)
+
 app.include_router(animals.router)
 app.include_router(breeding.router)
 
 
 @app.get("/api/health")
 def health():
-    return {"ok": True}
+    return {"ok": True, "version": os.getenv("VERSION", "local")}
 
 
 @app.get("/api/ready")

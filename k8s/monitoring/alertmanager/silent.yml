@@ -1,0 +1,5 @@
+# Used until a Slack address is saved with "infra.sh slack": alerts show in Grafana only.
+route:
+  receiver: none
+receivers:
+  - name: none

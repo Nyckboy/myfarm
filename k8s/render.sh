@@ -26,4 +26,4 @@ if [[ ! "$2" =~ ^[0-9a-f]{40}$ ]]; then
   exit 1
 fi
 kubectl kustomize "$(dirname "${BASH_SOURCE[0]}")/overlays/$1" |
-  sed -e "s/:APP_VERSION/:$2/" -e "s/APP_HOST/$host/"
+  sed -e "s/APP_VERSION/$2/" -e "s/APP_HOST/$host/"
