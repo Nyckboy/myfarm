@@ -113,16 +113,16 @@ export const api = {
     request<Animal>(`/animals/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   deleteAnimal: (id: number) => request<void>(`/animals/${id}`, { method: 'DELETE' }),
   pedigree: (id: number, depth = 3) => request<PedigreeNode>(`/animals/${id}/pedigree?depth=${depth}`),
-  animalCycles: (id: number) => request<Cycle[]>(`/animals/${id}/cycles`),
+  animalPairings: (id: number) => request<Cycle[]>(`/animals/${id}/cycles`),
 
-  logHeat: (femaleId: number, body: { male_id: number | null; heat_date: string; notes?: string | null }) =>
+  startPairing: (femaleId: number, body: { male_id: number | null; heat_date: string; notes?: string | null }) =>
     request<Cycle>(`/animals/${femaleId}/cycles`, { method: 'POST', body: JSON.stringify(body) }),
-  recordBirth: (cycleId: number, body: { birth_date: string; offspring: { tag_number: string; sex: Sex; name?: string | null }[] }) =>
+  welcomeBabies: (cycleId: number, body: { birth_date: string; offspring: { tag_number: string; sex: Sex; name?: string | null }[] }) =>
     request<Cycle>(`/cycles/${cycleId}/birth`, { method: 'POST', body: JSON.stringify(body) }),
-  closeCycle: (cycleId: number, body: { status: 'failed' | 'closed'; notes?: string | null }) =>
+  endPairing: (cycleId: number, body: { status: 'failed' | 'closed'; notes?: string | null }) =>
     request<Cycle>(`/cycles/${cycleId}/close`, { method: 'POST', body: JSON.stringify(body) }),
-  deleteCycle: (cycleId: number) => request<void>(`/cycles/${cycleId}`, { method: 'DELETE' }),
-  listCycles: (status: CycleStatus | '' = 'open') => request<Cycle[]>(`/cycles${qs({ status })}`),
+  deletePairing: (cycleId: number) => request<void>(`/cycles/${cycleId}`, { method: 'DELETE' }),
+  listPairings: (status: CycleStatus | '' = 'open') => request<Cycle[]>(`/cycles${qs({ status })}`),
   stats: () => request<Stats>('/stats'),
 }
 
@@ -137,4 +137,15 @@ export const formatAge = (months: number | null) => {
   const y = Math.floor(months / 12)
   const m = months % 12
   return m ? `${y} y ${m} mo` : `${y} y`
+}
+
+/** Game level grows with age: one level every 3 months, capped at 50. */
+export const level = (months: number | null) => (months === null ? 1 : Math.min(50, Math.floor(months / 3) + 1))
+
+export const avatar = (species: Species) => (species === 'sheep' ? '🐑' : '🐐')
+
+export const STATUS_LABEL: Record<AnimalStatus, string> = {
+  alive: 'In the barn',
+  sold: 'Sold at market',
+  dead: 'Retired to the meadow',
 }

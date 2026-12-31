@@ -1,33 +1,44 @@
 import { NavLink, Route, Routes } from 'react-router-dom'
 import AnimalForm from './pages/AnimalForm'
 import AnimalPage from './pages/AnimalPage'
-import Births from './pages/Births'
-import Herd from './pages/Herd'
+import Barn from './pages/Herd'
+import Nursery from './pages/Births'
 
 export default function App() {
   return (
-    <div className="shell">
-      <header className="topbar">
-        <NavLink to="/" className="brand">
-          <img src="/favicon.svg" alt="" width={28} height={28} />
-          MyFarm
-        </NavLink>
-        <nav>
-          <NavLink to="/" end>Herd</NavLink>
-          <NavLink to="/births">Births</NavLink>
-          <NavLink to="/animals/new" className="btn btn-small">+ Animal</NavLink>
-        </nav>
-      </header>
-      <main>
-        <Routes>
-          <Route path="/" element={<Herd />} />
-          <Route path="/births" element={<Births />} />
-          <Route path="/animals/new" element={<AnimalForm />} />
-          <Route path="/animals/:id" element={<AnimalPage />} />
-          <Route path="/animals/:id/edit" element={<AnimalForm />} />
-          <Route path="*" element={<p className="muted">Page not found.</p>} />
-        </Routes>
-      </main>
+    <div className="world">
+      <div className="sky" aria-hidden>
+        <span className="cloud c1" />
+        <span className="cloud c2" />
+        <span className="sun" />
+      </div>
+      <div className="shell">
+        <header className="topbar">
+          <NavLink to="/" className="brand">
+            <img src="/favicon.svg" alt="" width={36} height={36} />
+            <span>
+              MyFarm
+              <small>a cozy breeding game</small>
+            </span>
+          </NavLink>
+          <nav>
+            <NavLink to="/" end>🏠 Barn</NavLink>
+            <NavLink to="/nursery">🍼 Nursery</NavLink>
+            <NavLink to="/animals/new" className="btn btn-small">+ Adopt</NavLink>
+          </nav>
+        </header>
+        <main>
+          <Routes>
+            <Route path="/" element={<Barn />} />
+            <Route path="/nursery" element={<Nursery />} />
+            <Route path="/animals/new" element={<AnimalForm />} />
+            <Route path="/animals/:id" element={<AnimalPage />} />
+            <Route path="/animals/:id/edit" element={<AnimalForm />} />
+            <Route path="*" element={<p className="empty">🌾 Nothing grows here. <a href="/">Back to the barn</a></p>} />
+          </Routes>
+        </main>
+      </div>
+      <div className="grass" aria-hidden />
     </div>
   )
 }

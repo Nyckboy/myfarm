@@ -1,24 +1,25 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { AnimalDetail, PedigreeNode } from '../api'
-import { api, formatAge } from '../api'
+import { STATUS_LABEL, api, formatAge, level } from '../api'
 import BreedingPanel from '../components/BreedingPanel'
 import Pedigree from '../components/Pedigree'
-import { AnimalChip, ErrorBox, SexIcon, SpeciesTag, fmtDate } from '../components/ui'
+import { AnimalChip, Avatar, ErrorBox, SexIcon, fmtDate } from '../components/ui'
 
-type Tab = 'breeding' | 'lineage' | 'offspring'
+type Tab = 'pairing' | 'family' | 'babies'
 
+/** An animal's character card: stats, parents, pairing, family tree and babies. */
 export default function AnimalPage() {
   const id = Number(useParams().id)
   const navigate = useNavigate()
   const [animal, setAnimal] = useState<AnimalDetail | null>(null)
-  const [pedigree, setPedigree] = useState<PedigreeNode | null>(null)
-  const [tab, setTab] = useState<Tab>('breeding')
+  const [tree, setTree] = useState<PedigreeNode | null>(null)
+  const [tab, setTab] = useState<Tab>('pairing')
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(() => {
     api.getAnimal(id).then(setAnimal).catch((e) => setError(e.message))
-    api.pedigree(id, 3).then(setPedigree).catch(() => {})
+    api.pedigree(id, 3).then(setTree).catch(() => {})
   }, [id])
 
   useEffect(() => {
@@ -28,69 +29,78 @@ export default function AnimalPage() {
   }, [load])
 
   if (error) return <ErrorBox error={error} />
-  if (!animal) return <p className="muted">Loading…</p>
+  if (!animal) return <p className="empty">Loading…</p>
 
-  const remove = async () => {
-    if (!confirm(`Delete #${animal.tag_number}? Its breeding records are deleted too; children keep existing but lose this parent link.`)) return
+  const release = async () => {
+    if (!confirm(`Release #${animal.tag_number} from the game? Its pairings go too; its babies stay.`)) return
     await api.deleteAnimal(animal.id)
     navigate('/')
   }
 
+  const lv = level(animal.age_months)
+
   return (
     <div className="stack">
-      <Link to="/" className="back">← Herd</Link>
+      <Link to="/" className="back">← Barn</Link>
 
-      <section className="card profile">
+      <section className="panel profile">
         <div className="profile-head">
-          <span className="tag-big">{animal.tag_number}</span>
-          <div>
+          <Avatar species={animal.species} size="lg" />
+          <div className="profile-id">
             <h2>
-              {animal.breed ?? 'Unknown breed'} <span className="muted">({animal.sex === 'female' ? 'female' : 'male'})</span>
+              {animal.name ?? `${animal.species === 'sheep' ? 'Sheep' : 'Goat'} #${animal.tag_number}`} <SexIcon sex={animal.sex} />
             </h2>
-            {animal.name && <div className="muted">{animal.name}</div>}
             <div className="row-gap">
-              <SpeciesTag species={animal.species} />
-              {animal.status !== 'alive' && <span className={`pill pill-${animal.status}`}>{animal.status}</span>}
-              {animal.active_cycle && <span className="pill pill-cycle">In cycle</span>}
+              <span className="badge">#{animal.tag_number}</span>
+              <span className="pill">{animal.breed ?? 'Mixed'}</span>
+              {animal.status !== 'alive' && <span className="pill pill-muted">{STATUS_LABEL[animal.status]}</span>}
+              {animal.active_cycle && <span className="pill pill-love">💕 Expecting</span>}
             </div>
           </div>
-          <SexIcon sex={animal.sex} />
+          <div className="lvl-big">
+            <small>Level</small>
+            <b>{lv}</b>
+          </div>
+        </div>
+
+        <div className="xp" title="Grows one level every 3 months">
+          <span style={{ width: `${(((animal.age_months ?? 0) % 3) / 3) * 100}%` }} />
         </div>
 
         <div className="facts">
-          <div><small>Birth date</small><b>{fmtDate(animal.birth_date)}</b></div>
+          <div><small>Birthday</small><b>{fmtDate(animal.birth_date)}</b></div>
           <div><small>Age</small><b>{formatAge(animal.age_months)}</b></div>
-          <div><small>Sire</small><AnimalChip a={animal.sire} /></div>
-          <div><small>Dam</small><AnimalChip a={animal.dam} /></div>
+          <div><small>Dad</small><AnimalChip a={animal.sire} empty="???" /></div>
+          <div><small>Mom</small><AnimalChip a={animal.dam} empty="???" /></div>
         </div>
-        {animal.notes && <p className="notes">{animal.notes}</p>}
+        {animal.notes && <p className="notes">📝 {animal.notes}</p>}
 
         <div className="actions">
-          <Link to={`/animals/${animal.id}/edit`} className="btn btn-ghost">Edit</Link>
-          <button className="btn btn-ghost danger" onClick={remove}>Delete</button>
+          <Link to={`/animals/${animal.id}/edit`} className="btn btn-ghost">✏️ Edit</Link>
+          <button className="btn btn-ghost danger" onClick={release}>Release</button>
         </div>
       </section>
 
       <div className="tabs">
-        <button className={tab === 'breeding' ? 'active' : ''} onClick={() => setTab('breeding')}>Breeding</button>
-        <button className={tab === 'lineage' ? 'active' : ''} onClick={() => setTab('lineage')}>Lineage</button>
-        <button className={tab === 'offspring' ? 'active' : ''} onClick={() => setTab('offspring')}>
-          Offspring ({animal.children.length})
+        <button className={tab === 'pairing' ? 'active' : ''} onClick={() => setTab('pairing')}>💕 Pairing</button>
+        <button className={tab === 'family' ? 'active' : ''} onClick={() => setTab('family')}>🌳 Family</button>
+        <button className={tab === 'babies' ? 'active' : ''} onClick={() => setTab('babies')}>
+          🐣 Babies ({animal.children.length})
         </button>
       </div>
 
-      {tab === 'breeding' && <BreedingPanel animal={animal} onChange={load} />}
+      {tab === 'pairing' && <BreedingPanel animal={animal} onChange={load} />}
 
-      {tab === 'lineage' && pedigree && (
-        <div className="card">
-          <Pedigree root={pedigree} />
+      {tab === 'family' && tree && (
+        <div className="panel">
+          <Pedigree root={tree} />
         </div>
       )}
 
-      {tab === 'offspring' && (
-        <div className="card">
+      {tab === 'babies' && (
+        <div className="panel">
           {animal.children.length === 0 ? (
-            <p className="muted">No offspring recorded.</p>
+            <p className="muted">No babies yet.</p>
           ) : (
             <div className="chips">
               {animal.children.map((c) => <AnimalChip key={c.id} a={c} />)}

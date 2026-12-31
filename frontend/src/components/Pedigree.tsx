@@ -2,14 +2,14 @@ import { Link } from 'react-router-dom'
 import type { PedigreeNode } from '../api'
 import { SexIcon } from './ui'
 
-/** Classic left-to-right pedigree: animal → parents → grandparents → … */
+/** Family tree, left to right: the animal, then dad and mom, then grandparents. */
 function Node({ n, role }: { n: PedigreeNode | null; role: string }) {
   if (!n) {
     return (
       <div className="ped-branch">
         <div className="ped-card ped-empty">
           <small>{role}</small>
-          <span>Unknown</span>
+          <span>???</span>
         </div>
       </div>
     )
@@ -26,8 +26,8 @@ function Node({ n, role }: { n: PedigreeNode | null; role: string }) {
       </Link>
       {hasParents && (
         <div className="ped-parents">
-          <Node n={n.sire} role="Sire" />
-          <Node n={n.dam} role="Dam" />
+          <Node n={n.sire} role="Dad" />
+          <Node n={n.dam} role="Mom" />
         </div>
       )}
     </div>
@@ -37,7 +37,7 @@ function Node({ n, role }: { n: PedigreeNode | null; role: string }) {
 export default function Pedigree({ root }: { root: PedigreeNode }) {
   return (
     <div className="pedigree">
-      <Node n={root} role="This animal" />
+      <Node n={root} role="⭐ This one" />
     </div>
   )
 }
