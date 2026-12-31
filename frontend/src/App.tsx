@@ -1,8 +1,8 @@
-import { NavLink, Route, Routes } from 'react-router-dom'
+import { Link, NavLink, Route, Routes } from 'react-router-dom'
 import AnimalForm from './pages/AnimalForm'
 import AnimalPage from './pages/AnimalPage'
-import Barn from './pages/Herd'
-import Nursery from './pages/Births'
+import Barn from './pages/Barn'
+import Nursery from './pages/Nursery'
 
 export default function App() {
   return (
@@ -17,7 +17,7 @@ export default function App() {
           <NavLink to="/" className="brand">
             <img src="/favicon.svg" alt="" width={36} height={36} />
             <span>
-              MyFarm
+              MyFarm{' '}
               <small>a cozy breeding game</small>
             </span>
           </NavLink>
@@ -34,7 +34,7 @@ export default function App() {
             <Route path="/animals/new" element={<AnimalForm />} />
             <Route path="/animals/:id" element={<AnimalPage />} />
             <Route path="/animals/:id/edit" element={<AnimalForm />} />
-            <Route path="*" element={<p className="empty">🌾 Nothing grows here. <a href="/">Back to the barn</a></p>} />
+            <Route path="*" element={<p className="empty">🌾 Nothing grows here. <Link to="/">Back to the barn</Link></p>} />
           </Routes>
         </main>
       </div>

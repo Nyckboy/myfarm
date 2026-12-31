@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { Animal, AnimalDetail, Cycle, Sex } from '../api'
-import { api, label, today } from '../api'
+import { type Animal, type AnimalDetail, type Cycle, type Sex, api, label, today, urgency } from '../api'
 import { AnimalChip, ErrorBox, fmtDate } from './ui'
 
 const STATUS_TEXT: Record<Cycle['status'], string> = {
@@ -10,26 +9,30 @@ const STATUS_TEXT: Record<Cycle['status'], string> = {
   closed: 'Ended',
 }
 
-function Countdown({ c }: { c: Cycle }) {
+function ArrivalText({ days }: Readonly<{ days: number }>) {
+  if (days < 0) return <b className="hot">Babies any moment! 🎉</b>
+  if (days === 0) return <b>Arriving today!</b>
+  return <>babies in <b>{days}</b> days</>
+}
+
+function Countdown({ c }: Readonly<{ c: Cycle }>) {
   const total = c.days_since_heat + Math.max(c.days_until_birth ?? 0, 0)
   const pct = Math.min(100, Math.max(0, (c.days_since_heat / Math.max(total, 1)) * 100))
   const due = c.days_until_birth ?? 0
   return (
     <div className="countdown">
       <div className="egg-bar big">
-        <span className={due < 0 ? 'hot' : due <= 14 ? 'warm' : ''} style={{ width: `${pct}%` }} />
+        <span className={urgency(due)} style={{ width: `${pct}%` }} />
       </div>
       <div className="countdown-text">
         <span>Day <b>{c.days_since_heat}</b></span>
-        <span>
-          {due < 0 ? <b className="hot">Babies any moment! 🎉</b> : due === 0 ? <b>Arriving today!</b> : <>babies in <b>{due}</b> days</>}
-        </span>
+        <span><ArrivalText days={due} /></span>
       </div>
     </div>
   )
 }
 
-function StartPairingForm({ animal, onDone }: { animal: AnimalDetail; onDone: () => void }) {
+function StartPairingForm({ animal, onDone }: Readonly<{ animal: AnimalDetail; onDone: () => void }>) {
   const [partners, setPartners] = useState<Animal[]>([])
   const [partnerId, setPartnerId] = useState('')
   const [day, setDay] = useState(today())
@@ -41,7 +44,7 @@ function StartPairingForm({ animal, onDone }: { animal: AnimalDetail; onDone: ()
     api.listAnimals({ species: animal.species, sex: 'male', status: 'alive' }).then(setPartners)
   }, [animal.species])
 
-  const submit = async (e: React.FormEvent) => {
+  const submit = async (e: React.SubmitEvent) => {
     e.preventDefault()
     setBusy(true)
     try {
@@ -58,7 +61,7 @@ function StartPairingForm({ animal, onDone }: { animal: AnimalDetail; onDone: ()
     <form className="panel form" onSubmit={submit}>
       <h3>💕 Start a pairing</h3>
       <label>
-        Partner
+        <span>Partner</span>
         <select value={partnerId} onChange={(e) => setPartnerId(e.target.value)}>
           <option value="">Mystery partner</option>
           {partners.map((m) => (
@@ -67,11 +70,11 @@ function StartPairingForm({ animal, onDone }: { animal: AnimalDetail; onDone: ()
         </select>
       </label>
       <label>
-        Pairing day
+        <span>Pairing day</span>
         <input type="date" value={day} max={today()} onChange={(e) => setDay(e.target.value)} required />
       </label>
       <label>
-        Note
+        <span>Note</span>
         <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="optional" />
       </label>
       <ErrorBox error={error} />
@@ -80,17 +83,21 @@ function StartPairingForm({ animal, onDone }: { animal: AnimalDetail; onDone: ()
   )
 }
 
-type Baby = { tag_number: string; sex: Sex; name: string }
+type Baby = { key: number; tag_number: string; sex: Sex; name: string }
 
-function WelcomeBabiesForm({ pairing, onDone, onCancel }: { pairing: Cycle; onDone: () => void; onCancel: () => void }) {
+const newBaby = (key: number): Baby => ({ key, tag_number: '', sex: 'female', name: '' })
+
+function WelcomeBabiesForm({ pairing, onDone, onCancel }: Readonly<{ pairing: Cycle; onDone: () => void; onCancel: () => void }>) {
   const [day, setDay] = useState(today())
-  const [babies, setBabies] = useState<Baby[]>([{ tag_number: '', sex: 'female', name: '' }])
+  const [babies, setBabies] = useState<Baby[]>([newBaby(0)])
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const update = (i: number, patch: Partial<Baby>) => setBabies((bs) => bs.map((b, j) => (j === i ? { ...b, ...patch } : b)))
+  const update = (key: number, patch: Partial<Baby>) => setBabies((bs) => bs.map((b) => (b.key === key ? { ...b, ...patch } : b)))
+  const remove = (key: number) => setBabies((bs) => bs.filter((b) => b.key !== key))
+  const addBaby = () => setBabies((bs) => [...bs, newBaby(Math.max(...bs.map((b) => b.key)) + 1)])
 
-  const submit = async (e: React.FormEvent) => {
+  const submit = async (e: React.SubmitEvent) => {
     e.preventDefault()
     setBusy(true)
     try {
@@ -110,27 +117,27 @@ function WelcomeBabiesForm({ pairing, onDone, onCancel }: { pairing: Cycle; onDo
     <form className="panel form" onSubmit={submit}>
       <h3>🍼 Welcome the babies</h3>
       <label>
-        Birthday
+        <span>Birthday</span>
         <input type="date" value={day} min={pairing.heat_date} max={today()} onChange={(e) => setDay(e.target.value)} required />
       </label>
       {babies.map((b, i) => (
-        <div className="baby" key={i}>
+        <div className="baby" key={b.key}>
           <span className="muted small">Baby {i + 1}</span>
-          <input placeholder="Number" value={b.tag_number} onChange={(e) => update(i, { tag_number: e.target.value })} required />
-          <select value={b.sex} onChange={(e) => update(i, { sex: e.target.value as Sex })}>
+          <input placeholder="Number" value={b.tag_number} onChange={(e) => update(b.key, { tag_number: e.target.value })} required />
+          <select value={b.sex} onChange={(e) => update(b.key, { sex: e.target.value as Sex })}>
             <option value="female">♀ Girl</option>
             <option value="male">♂ Boy</option>
           </select>
-          <input placeholder="Name (optional)" value={b.name} onChange={(e) => update(i, { name: e.target.value })} />
+          <input placeholder="Name (optional)" value={b.name} onChange={(e) => update(b.key, { name: e.target.value })} />
           {babies.length > 1 && (
-            <button type="button" className="btn-link danger" onClick={() => setBabies((bs) => bs.filter((_, j) => j !== i))}>
+            <button type="button" className="btn-link danger" onClick={() => remove(b.key)}>
               Remove
             </button>
           )}
         </div>
       ))}
       {babies.length < 6 && (
-        <button type="button" className="btn-link" onClick={() => setBabies((bs) => [...bs, { tag_number: '', sex: 'female', name: '' }])}>
+        <button type="button" className="btn-link" onClick={addBaby}>
           + Another baby (twins! triplets!)
         </button>
       )}
@@ -147,7 +154,7 @@ function WelcomeBabiesForm({ pairing, onDone, onCancel }: { pairing: Cycle; onDo
   )
 }
 
-export default function BreedingPanel({ animal, onChange }: { animal: AnimalDetail; onChange: () => void }) {
+export default function PairingPanel({ animal, onChange }: Readonly<{ animal: AnimalDetail; onChange: () => void }>) {
   const [history, setHistory] = useState<Cycle[]>([])
   const [showBabies, setShowBabies] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -222,7 +229,7 @@ export default function BreedingPanel({ animal, onChange }: { animal: AnimalDeta
                   <b>{fmtDate(c.heat_date)}</b> · <span className={`status status-${c.status}`}>{STATUS_TEXT[c.status]}</span>
                 </div>
                 <div className="muted small">
-                  {isGirl ? <>with <AnimalChip a={c.male} empty="Mystery partner" /></> : <>with <AnimalChip a={c.female} /></>}
+                  with <AnimalChip a={isGirl ? c.male : c.female} empty="Mystery partner" />
                   {c.birth_date && <> · born {fmtDate(c.birth_date)}</>}
                   {c.status === 'open' && <> · arrives {fmtDate(c.expected_birth_date)}</>}
                 </div>

@@ -1,4 +1,4 @@
-"""Fill the database with a small demo herd.  Run:  python seed.py  (add --reset to wipe first)"""
+"""Fill the database with a starter farm.  Run:  python seed.py  (add --reset to wipe first)"""
 import sys
 from datetime import date, timedelta
 
@@ -19,7 +19,7 @@ if db.query(Animal).count():
     sys.exit(0)
 
 
-def add(tag, sex, species=Species.sheep, breed="Sardi", born=None, sire=None, dam=None, name=None, status=AnimalStatus.alive):
+def add(tag, sex, species=Species.sheep, breed="Merino", born=None, sire=None, dam=None, name=None, status=AnimalStatus.alive):
     a = Animal(tag_number=tag, sex=sex, species=species, breed=breed, birth_date=born,
                sire_id=sire.id if sire else None, dam_id=dam.id if dam else None, name=name, status=status)
     db.add(a)
@@ -38,36 +38,36 @@ ram28 = add("28", Sex.male, born=d(365 * 3), sire=g1, dam=g2, name="Sultan")
 ewe54 = add("54", Sex.female, born=d(365 * 3 + 40), sire=g3, dam=g4)
 ram31 = add("31", Sex.male, born=d(365 * 2), sire=g3, dam=g2)
 
-# Ewe 101, like in the video: 22 months old, sire 28, dam 54
+# Number 101: 22 months old, dad 28, mom 54
 ewe101 = add("101", Sex.female, born=d(670), sire=ram28, dam=ewe54)
 ewe102 = add("102", Sex.female, born=d(640), sire=ram31, dam=ewe54)
 ewe103 = add("103", Sex.female, born=d(600), sire=ram28, dam=g2)
 
 # A few goats
-buck = add("200", Sex.male, species=Species.goat, breed="Draa", born=d(900), name="Bouzid")
-doe1 = add("201", Sex.female, species=Species.goat, breed="Draa", born=d(800))
-doe2 = add("202", Sex.female, species=Species.goat, breed="Draa", born=d(500), sire=buck, dam=doe1)
+buck = add("200", Sex.male, species=Species.goat, breed="Alpine", born=d(900), name="Bouzid")
+doe1 = add("201", Sex.female, species=Species.goat, breed="Alpine", born=d(800))
+doe2 = add("202", Sex.female, species=Species.goat, breed="Alpine", born=d(500), sire=buck, dam=doe1)
 
 
-def cycle(female, male, heat_days_ago, status=CycleStatus.open):
-    c = BreedingCycle(female_id=female.id, male_id=male.id if male else None, heat_date=d(heat_days_ago),
-                      expected_birth_date=expected_birth(female.species, d(heat_days_ago)), status=status)
+def cycle(female, male, days_ago, status=CycleStatus.open):
+    c = BreedingCycle(female_id=female.id, male_id=male.id if male else None, heat_date=d(days_ago),
+                      expected_birth_date=expected_birth(female.species, d(days_ago)), status=status)
     db.add(c)
     db.flush()
     return c
 
 
-# Open cycles: 101 is 147 days in (due in 3 days), 102 just started, goat 202 is overdue
+# Pairings in progress: 101 is almost there, 102 just started, goat 202 is late
 cycle(ewe101, ram28, 147)
 cycle(ewe102, ram31, 20)
 cycle(doe2, buck, 156)
 
-# A finished cycle with twins for ewe 54
+# A finished pairing with twins for number 54
 past = cycle(ewe54, ram28, 400, status=CycleStatus.birthed)
 past.birth_date = d(250)
 for tag, sex in (("150", Sex.female), ("151", Sex.male)):
-    lamb = add(tag, sex, born=d(250), sire=ram28, dam=ewe54)
-    past.offspring.append(lamb)
+    baby = add(tag, sex, born=d(250), sire=ram28, dam=ewe54)
+    past.offspring.append(baby)
 
 db.commit()
-print(f"Seeded {db.query(Animal).count()} animals and {db.query(BreedingCycle).count()} breeding cycles.")
+print(f"Seeded {db.query(Animal).count()} animals and {db.query(BreedingCycle).count()} pairings.")

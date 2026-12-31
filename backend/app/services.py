@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import schemas
-from .models import GESTATION_DAYS, Animal, BreedingCycle, CycleStatus, Sex
+from .models import DAYS_UNTIL_BABIES, Animal, BreedingCycle, CycleStatus, Sex
 
 
 def age_months(birth: date | None, today: date | None = None) -> int | None:
@@ -95,8 +95,8 @@ def cycle_out(c: BreedingCycle, today: date | None = None) -> schemas.CycleOut:
     )
 
 
-def expected_birth(species, heat: date) -> date:
-    return heat + timedelta(days=GESTATION_DAYS[species.value])
+def expected_birth(species, start: date) -> date:
+    return start + timedelta(days=DAYS_UNTIL_BABIES[species.value])
 
 
 def open_cycle(female: Animal) -> BreedingCycle | None:

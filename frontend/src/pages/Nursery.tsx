@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { Cycle } from '../api'
-import { api } from '../api'
+import { type Cycle, api, urgency } from '../api'
 import { AnimalChip, Avatar, ErrorBox, fmtDate } from '../components/ui'
 
 const GROUPS = ['Any moment now!', 'Within 2 weeks', 'Within 2 months', 'Later'] as const
@@ -57,7 +56,7 @@ export default function Nursery() {
                         <span className="egg-bar"><span style={{ width: `${pct}%` }} /></span>
                         <span className="muted small">day {c.days_since_heat} · arrives {fmtDate(c.expected_birth_date)}</span>
                       </span>
-                      <span className={`timer ${d < 0 ? 'hot' : d <= 14 ? 'warm' : ''}`}>
+                      <span className={`timer ${urgency(d)}`}>
                         {d < 0 ? 'now!' : `${d}d`}
                       </span>
                     </Link>

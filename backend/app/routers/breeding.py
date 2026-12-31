@@ -19,15 +19,18 @@ def _get_cycle(db: Session, cycle_id: int) -> BreedingCycle:
     return c
 
 
-@router.post("/animals/{animal_id}/cycles", response_model=schemas.CycleOut, status_code=201)
+REFUSED = {404: {"description": "Not found"}, 409: {"description": "Conflict"}, 422: {"description": "Against the rules"}}
+
+
+@router.post("/animals/{animal_id}/cycles", response_model=schemas.CycleOut, status_code=201, responses=REFUSED)
 def log_heat(animal_id: int, body: schemas.CycleCreate, db: Session = Depends(get_db)):
     female = get_animal_or_404(db, animal_id)
     if female.sex != Sex.female:
-        raise HTTPException(422, "Heat can only be logged for a female")
+        raise HTTPException(422, "Only a girl can start a pairing")
     if female.status != AnimalStatus.alive:
-        raise HTTPException(422, "Animal is not alive in the herd")
+        raise HTTPException(422, "This animal is not in the barn")
     if body.heat_date > date.today():
-        raise HTTPException(422, "Heat date can't be in the future")
+        raise HTTPException(422, "The pairing day can't be in the future")
     if open_cycle(female):
         raise HTTPException(409, "This female already has an open cycle; close it or record the birth first")
     if body.male_id is not None:
@@ -50,14 +53,14 @@ def log_heat(animal_id: int, body: schemas.CycleCreate, db: Session = Depends(ge
     return cycle_out(cycle)
 
 
-@router.post("/cycles/{cycle_id}/birth", response_model=schemas.CycleOut)
+@router.post("/cycles/{cycle_id}/birth", response_model=schemas.CycleOut, responses=REFUSED)
 def record_birth(cycle_id: int, body: schemas.BirthIn, db: Session = Depends(get_db)):
     """Closes the cycle and creates one animal per newborn, linked to dam and sire."""
     c = _get_cycle(db, cycle_id)
     if c.status != CycleStatus.open:
         raise HTTPException(409, "Cycle is not open")
     if body.birth_date < c.heat_date:
-        raise HTTPException(422, "Birth date is before the heat date")
+        raise HTTPException(422, "The birthday is before the pairing day")
     if body.birth_date > date.today():
         raise HTTPException(422, "Birth date can't be in the future")
 

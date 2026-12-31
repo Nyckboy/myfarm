@@ -142,6 +142,18 @@ export const formatAge = (months: number | null) => {
 /** Game level grows with age: one level every 3 months, capped at 50. */
 export const level = (months: number | null) => (months === null ? 1 : Math.min(50, Math.floor(months / 3) + 1))
 
+/** The animal's name, or "Sheep #12" when it has none. */
+export const displayName = (a: { tag_number: string; name: string | null; species: Species }) => {
+  const kind = a.species === 'sheep' ? 'Sheep' : 'Goat'
+  return a.name ?? `${kind} #${a.tag_number}`
+}
+
+/** CSS class for a countdown: late, soon, or nothing special. */
+export const urgency = (daysLeft: number) => {
+  if (daysLeft < 0) return 'hot'
+  return daysLeft <= 14 ? 'warm' : ''
+}
+
 export const avatar = (species: Species) => (species === 'sheep' ? '🐑' : '🐐')
 
 export const STATUS_LABEL: Record<AnimalStatus, string> = {
