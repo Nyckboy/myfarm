@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { Animal, AnimalInput } from '../api'
-import { api, label, today } from '../api'
+import { avatar, api, label, today } from '../api'
 import { ErrorBox } from '../components/ui'
 
 const EMPTY: AnimalInput = {
@@ -17,11 +17,13 @@ const EMPTY: AnimalInput = {
   dam_id: null,
 }
 
+// Suggestions only: players can type any breed they like.
 const BREEDS = {
-  sheep: ['Sardi', 'Timahdite', 'Boujaâd', 'Béni Guil', "D'man", 'Najdi', 'Naeimi'],
-  goat: ['Draa', 'Noire de l’Atlas', 'Barcha', 'Alpine', 'Saanen'],
+  sheep: ['Fluffy Cloud', 'Black Face', 'Merino', 'Suffolk', 'Dorper', 'Mountain'],
+  goat: ['Pygmy', 'Nubian', 'Alpine', 'Boer', 'Snowy', 'Mountain'],
 }
 
+/** Adopt a new animal, or edit one you already have. */
 export default function AnimalForm() {
   const { id } = useParams()
   const editing = id !== undefined
@@ -39,7 +41,7 @@ export default function AnimalForm() {
     })
   }, [editing, id])
 
-  // Possible parents: same species, any status (a dead ram can still be a sire).
+  // Possible parents: same species, any status (a retired animal can still be a parent).
   useEffect(() => {
     api.listAnimals({ species: form.species }).then((list) => setCandidates(list.filter((a) => String(a.id) !== id)))
   }, [form.species, id])
@@ -61,38 +63,42 @@ export default function AnimalForm() {
     }
   }
 
-  const sires = candidates.filter((a) => a.sex === 'male')
-  const dams = candidates.filter((a) => a.sex === 'female')
+  const dads = candidates.filter((a) => a.sex === 'male')
+  const moms = candidates.filter((a) => a.sex === 'female')
 
   return (
-    <form className="card form" onSubmit={submit}>
+    <form className="panel form" onSubmit={submit}>
       <Link to={editing ? `/animals/${id}` : '/'} className="back">← Back</Link>
-      <h2>{editing ? `Edit #${form.tag_number}` : 'New animal'}</h2>
+      <h2 className="panel-title">{editing ? `✏️ Edit #${form.tag_number}` : `${avatar(form.species)} Adopt an animal`}</h2>
+
+      <div className="species-pick">
+        {(['sheep', 'goat'] as const).map((s) => (
+          <button
+            type="button"
+            key={s}
+            className={form.species === s ? 'active' : ''}
+            onClick={() => setForm((f) => ({ ...f, species: s, sire_id: null, dam_id: null }))}
+          >
+            <span>{avatar(s)}</span>
+            {s === 'sheep' ? 'Sheep' : 'Goat'}
+          </button>
+        ))}
+      </div>
 
       <div className="grid2">
         <label>
-          Ear tag number *
+          Number *
           <input value={form.tag_number} onChange={(e) => set('tag_number', e.target.value)} required autoFocus={!editing} />
         </label>
         <label>
           Name
-          <input value={form.name ?? ''} onChange={(e) => set('name', text(e.target.value))} placeholder="optional" />
+          <input value={form.name ?? ''} onChange={(e) => set('name', text(e.target.value))} placeholder="e.g. Biscuit" />
         </label>
         <label>
-          Species *
-          <select
-            value={form.species}
-            onChange={(e) => setForm((f) => ({ ...f, species: e.target.value as AnimalInput['species'], sire_id: null, dam_id: null }))}
-          >
-            <option value="sheep">Sheep</option>
-            <option value="goat">Goat</option>
-          </select>
-        </label>
-        <label>
-          Sex *
+          Girl or boy *
           <select value={form.sex} onChange={(e) => set('sex', e.target.value as AnimalInput['sex'])}>
-            <option value="female">♀ Female</option>
-            <option value="male">♂ Male</option>
+            <option value="female">♀ Girl</option>
+            <option value="male">♂ Boy</option>
           </select>
         </label>
         <label>
@@ -103,42 +109,42 @@ export default function AnimalForm() {
           </datalist>
         </label>
         <label>
-          Birth date
+          Birthday
           <input type="date" max={today()} value={form.birth_date ?? ''} onChange={(e) => set('birth_date', e.target.value || null)} />
-        </label>
-        <label>
-          Sire (father)
-          <select value={form.sire_id ?? ''} onChange={(e) => set('sire_id', e.target.value ? Number(e.target.value) : null)}>
-            <option value="">Unknown</option>
-            {sires.map((a) => <option key={a.id} value={a.id}>{label(a)}</option>)}
-          </select>
-        </label>
-        <label>
-          Dam (mother)
-          <select value={form.dam_id ?? ''} onChange={(e) => set('dam_id', e.target.value ? Number(e.target.value) : null)}>
-            <option value="">Unknown</option>
-            {dams.map((a) => <option key={a.id} value={a.id}>{label(a)}</option>)}
-          </select>
         </label>
         {editing && (
           <label>
-            Status
+            Where is it now?
             <select value={form.status} onChange={(e) => set('status', e.target.value as AnimalInput['status'])}>
-              <option value="alive">In herd</option>
-              <option value="sold">Sold</option>
-              <option value="dead">Dead</option>
+              <option value="alive">In the barn</option>
+              <option value="sold">Sold at market</option>
+              <option value="dead">Retired to the meadow</option>
             </select>
           </label>
         )}
+        <label>
+          Dad
+          <select value={form.sire_id ?? ''} onChange={(e) => set('sire_id', e.target.value ? Number(e.target.value) : null)}>
+            <option value="">Unknown</option>
+            {dads.map((a) => <option key={a.id} value={a.id}>{label(a)}</option>)}
+          </select>
+        </label>
+        <label>
+          Mom
+          <select value={form.dam_id ?? ''} onChange={(e) => set('dam_id', e.target.value ? Number(e.target.value) : null)}>
+            <option value="">Unknown</option>
+            {moms.map((a) => <option key={a.id} value={a.id}>{label(a)}</option>)}
+          </select>
+        </label>
       </div>
 
       <label>
-        Notes
-        <textarea rows={3} value={form.notes ?? ''} onChange={(e) => set('notes', text(e.target.value))} />
+        Diary
+        <textarea rows={3} value={form.notes ?? ''} onChange={(e) => set('notes', text(e.target.value))} placeholder="Favourite snack, quirks…" />
       </label>
 
       <ErrorBox error={error} />
-      <button className="btn" disabled={busy}>{editing ? 'Save changes' : 'Add to herd'}</button>
+      <button className="btn" disabled={busy}>{busy ? 'Saving…' : editing ? 'Save changes' : 'Welcome to the barn! 🎉'}</button>
     </form>
   )
 }
