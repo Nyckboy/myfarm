@@ -7,15 +7,15 @@
   --wood-edge: #e8c98f;
   --wood-dark: #b98a45;
   --ink: #3b2a1a;
-  --muted: #8a7559;
-  --red: #d9453b;
-  --red-dark: #a8322a;
-  --green: #5fb33f;
-  --green-dark: #3f8a25;
+  --muted: #705c43;
+  --red: #b9302a;
+  --red-dark: #8f2720;
+  --green: #3a7f22;
+  --green-dark: #2c6518;
   --gold: #ffcc3d;
   --gold-dark: #d9a514;
-  --pink: #f06b9b;
-  --blue: #3e8ed8;
+  --pink: #bf3468;
+  --blue: #2769a8;
   --radius: 18px;
   font-family: 'Fredoka', 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
   color: var(--ink);
@@ -107,7 +107,7 @@ h3 { font-size: 1.05rem; }
 input, select, textarea {
   font: inherit; padding: .6rem .75rem; border-radius: 12px; border: 2px solid var(--wood-edge); background: #fff; color: var(--ink); width: 100%;
 }
-input:focus, select:focus, textarea:focus { outline: none; border-color: var(--gold-dark); }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--gold); border-color: var(--gold-dark); }
 .search input { flex: 1; font-size: 1.1rem; }
 .filters { display: flex; gap: .5rem; margin-bottom: .9rem; flex-wrap: wrap; }
 .filters select { width: auto; }
@@ -135,7 +135,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 .pill { font-size: .78rem; font-weight: 600; padding: .15rem .6rem; border-radius: 999px; background: #f3e6c9; color: #6e5124; }
 .pill-sheep { background: #eef6ff; color: #2f5f8f; }
 .pill-goat { background: #fff1dc; color: #8a5a17; }
-.pill-muted { background: #eee; color: #777; }
+.pill-muted { background: #eee; color: #595959; }
 .pill-love { background: #ffe0ec; color: #b5245a; }
 
 .sex { font-weight: 700; }
@@ -151,7 +151,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 .profile-head { display: flex; gap: 1rem; align-items: center; }
 .profile-id { flex: 1; min-width: 0; }
 .profile-id h2 { margin: 0; font-size: 1.5rem; }
-.lvl-big { display: flex; flex-direction: column; align-items: center; background: var(--blue); color: #fff; border-radius: 14px; padding: .35rem .8rem; box-shadow: 0 4px 0 #2c6aa5; }
+.lvl-big { display: flex; flex-direction: column; align-items: center; background: var(--blue); color: #fff; border-radius: 14px; padding: .35rem .8rem; box-shadow: 0 4px 0 #1c4f82; }
 .lvl-big small { font-size: .7rem; opacity: .9; }
 .lvl-big b { font-size: 1.6rem; line-height: 1; }
 .xp { height: 10px; background: #f0e2c4; border-radius: 999px; margin-top: .9rem; overflow: hidden; }

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import type { Animal, Stats } from '../api'
-import { api, formatAge, level } from '../api'
+import { type Animal, type Stats, api, displayName, formatAge, level } from '../api'
 import { Avatar, ErrorBox, SexIcon } from '../components/ui'
 
 /** The barn: every animal you own, with a search bar and the farm's scoreboard. */
@@ -16,7 +15,7 @@ export default function Barn() {
   const navigate = useNavigate()
 
   useEffect(() => {
-    api.stats().then(setStats).catch(() => {})
+    api.stats().then(setStats).catch(() => setStats(null)) // the scoreboard is optional
   }, [])
 
   useEffect(() => {
@@ -33,7 +32,7 @@ export default function Barn() {
   }, [q, species, sex, status])
 
   // Typing an exact number and pressing Enter jumps straight to that animal.
-  const onSubmit = async (e: React.FormEvent) => {
+  const onSubmit = async (e: React.SubmitEvent) => {
     e.preventDefault()
     if (!q.trim()) return
     try {
@@ -63,6 +62,7 @@ export default function Barn() {
           <input
             autoFocus
             inputMode="search"
+            aria-label="Find an animal"
             placeholder="Find an animal by number or name…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -71,17 +71,17 @@ export default function Barn() {
         </form>
 
         <div className="filters">
-          <select value={species} onChange={(e) => setSpecies(e.target.value)}>
+          <select aria-label="Species" value={species} onChange={(e) => setSpecies(e.target.value)}>
             <option value="">All animals</option>
             <option value="sheep">🐑 Sheep</option>
             <option value="goat">🐐 Goats</option>
           </select>
-          <select value={sex} onChange={(e) => setSex(e.target.value)}>
+          <select aria-label="Girls or boys" value={sex} onChange={(e) => setSex(e.target.value)}>
             <option value="">Girls and boys</option>
             <option value="female">♀ Girls</option>
             <option value="male">♂ Boys</option>
           </select>
-          <select value={status} onChange={(e) => setStatus(e.target.value)}>
+          <select aria-label="Where they are" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="alive">In the barn</option>
             <option value="sold">Sold at market</option>
             <option value="dead">Retired</option>
@@ -101,7 +101,7 @@ export default function Barn() {
                   <Avatar species={a.species} />
                   <span className="card-main">
                     <span className="card-title">
-                      {a.name ?? `${a.species === 'sheep' ? 'Sheep' : 'Goat'} #${a.tag_number}`} <SexIcon sex={a.sex} />
+                      {displayName(a)} <SexIcon sex={a.sex} />
                     </span>
                     <span className="muted small">
                       {a.breed ?? 'Mixed'} · {formatAge(a.age_months)}

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
 
-GESTATION_DAYS = {"sheep": 150, "goat": 150}
+DAYS_UNTIL_BABIES = {"sheep": 150, "goat": 150}
 
 
 class Species(str, enum.Enum):
@@ -28,9 +28,9 @@ class AnimalStatus(str, enum.Enum):
 
 
 class CycleStatus(str, enum.Enum):
-    open = "open"          # heat logged, waiting
+    open = "open"          # paired, waiting
     birthed = "birthed"    # birth recorded
-    failed = "failed"      # didn't take / aborted
+    failed = "failed"      # no babies
     closed = "closed"      # closed manually
 
 

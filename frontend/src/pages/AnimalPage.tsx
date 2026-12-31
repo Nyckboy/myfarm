@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import type { AnimalDetail, PedigreeNode } from '../api'
-import { STATUS_LABEL, api, formatAge, level } from '../api'
-import BreedingPanel from '../components/BreedingPanel'
+import { type AnimalDetail, type PedigreeNode, STATUS_LABEL, api, displayName, formatAge, level } from '../api'
+import PairingPanel from '../components/PairingPanel'
 import Pedigree from '../components/Pedigree'
 import { AnimalChip, Avatar, ErrorBox, SexIcon, fmtDate } from '../components/ui'
 
@@ -19,7 +18,7 @@ export default function AnimalPage() {
 
   const load = useCallback(() => {
     api.getAnimal(id).then(setAnimal).catch((e) => setError(e.message))
-    api.pedigree(id, 3).then(setTree).catch(() => {})
+    api.pedigree(id, 3).then(setTree).catch(() => setTree(null)) // the rest of the card still works without the tree
   }, [id])
 
   useEffect(() => {
@@ -48,7 +47,7 @@ export default function AnimalPage() {
           <Avatar species={animal.species} size="lg" />
           <div className="profile-id">
             <h2>
-              {animal.name ?? `${animal.species === 'sheep' ? 'Sheep' : 'Goat'} #${animal.tag_number}`} <SexIcon sex={animal.sex} />
+              {displayName(animal)} <SexIcon sex={animal.sex} />
             </h2>
             <div className="row-gap">
               <span className="badge">#{animal.tag_number}</span>
@@ -89,7 +88,7 @@ export default function AnimalPage() {
         </button>
       </div>
 
-      {tab === 'pairing' && <BreedingPanel animal={animal} onChange={load} />}
+      {tab === 'pairing' && <PairingPanel animal={animal} onChange={load} />}
 
       {tab === 'family' && tree && (
         <div className="panel">
